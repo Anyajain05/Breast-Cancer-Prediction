@@ -166,3 +166,7 @@ Automation = Scalable Healthcare
 <p align="center">
   🧬 Built where AI meets Humanity ❤️
 </p>
+
+## Live demo
+
+`public/index.html` runs a logistic regression (weights in `public/model.json`, about 96.5% holdout accuracy) in the browser. Educational only, not medical advice.

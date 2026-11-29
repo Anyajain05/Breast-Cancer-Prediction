@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Breast Cancer Prediction</title>
+<style>
+:root{--bg:#fff7fa;--c:#fff;--ln:#f0d9e3;--tx:#2a1b27;--m:#7d6676;--p:#d6336c;--g:#2b9a66}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:linear-gradient(160deg,#ffeef5,#f3f0ff 60%,#fff);color:var(--tx)}
+.w{max-width:1040px;margin:0 auto;padding:30px 18px}h1{margin:0;font-size:34px}h1 span{color:var(--p)}.sub{color:var(--m);margin:4px 0 18px}
+.warn{background:#fff3cd;border:1px solid #f1d78a;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--c);border:1px solid var(--ln);border-radius:16px;padding:18px;box-shadow:0 6px 18px rgba(150,60,100,.06)}
+h3{margin:0 0 10px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--m)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}button{padding:8px 14px;border-radius:10px;border:1px solid var(--ln);background:#fff;cursor:pointer;font-size:14px}button:hover{border-color:var(--p)}
+.tabs button.on{background:var(--p);color:#fff;border-color:var(--p)}
+.f{display:grid;grid-template-columns:150px 1fr 70px;gap:8px;align-items:center;margin:6px 0;font-size:13px}.f input[type=range]{width:100%;accent-color:var(--p)}.f output{text-align:right;font-variant-numeric:tabular-nums;color:var(--m)}
+.res{text-align:center}.pct{font-size:54px;font-weight:800;line-height:1}.lab{font-weight:700;margin:6px 0 14px}.bar{height:14px;border-radius:9px;background:#e9e4ec;overflow:hidden}.bar i{display:block;height:100%;transition:.25s}
+.c{display:flex;justify-content:space-between;font-size:13px;border-bottom:1px dashed var(--ln);padding:4px 0}.up{color:var(--p)}.dn{color:var(--g)}
+.met{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.met div{background:#faf5f8;border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--m)}.met b{display:block;font-size:18px;color:var(--tx)}
+footer{margin-top:22px;color:var(--m);font-size:13px}a{color:var(--p)}
+</style></head><body><div class="w"><h1>Breast Cancer <span>Prediction</span></h1><p class="sub">A logistic regression model trained on the Wisconsin diagnostic dataset (569 tumour samples, 30 measurements). Runs fully in your browser.</p>
+<div class="warn"><b>Educational demo only.</b> This is not medical advice and not a diagnostic tool. Talk to a doctor about any health concern.</div>
+<div class="grid"><div class="card"><h3>Cell measurements</h3><div class="btns" id="samples"></div><div class="btns tabs" id="tabs"></div><div id="inputs"></div></div>
+<div><div class="card res"><h3>Model estimate</h3><div class="pct" id="pct">--</div><div class="lab" id="lab"></div><div class="bar"><i id="bar"></i></div><p style="font-size:13px;color:var(--m)">Probability the sample is malignant according to the model</p></div>
+<div class="card" style="margin-top:18px"><h3>What pushed the result</h3><div id="why"></div></div>
+<div class="card" style="margin-top:18px"><h3>Model quality (20% holdout)</h3><div class="met" id="met"></div></div></div></div>
+<footer>Source and training code: <a href="https://github.com/Anyajain05/Breast-Cancer-Prediction">GitHub</a>. Weights exported from scikit-learn to model.json.</footer></div>
+<script>
+const $=s=>document.querySelector(s);let M,vals,grp='mean';
+const nice=f=>f.replace(/_/g,' ').replace(/\b(mean|se|worst)\b/,'').trim();
+const G={mean:'Mean',se:'Std. error',worst:'Worst'};
+fetch('model.json').then(r=>r.json()).then(m=>{M=m;vals=m.samples['Typical benign case'].slice();
+ $('#samples').innerHTML=Object.keys(m.samples).map(k=>`<button data-s="${k}">${k}</button>`).join('')+'<button data-s="__median">Reset to median</button>';
+ $('#samples').onclick=e=>{const s=e.target.dataset.s;if(!s)return;vals=(s=='__median'?m.median:m.samples[s]).slice();draw();calc()};
+ $('#tabs').innerHTML=Object.entries(G).map(([k,v])=>`<button data-g="${k}">${v}</button>`).join('');
+ $('#tabs').onclick=e=>{if(e.target.dataset.g){grp=e.target.dataset.g;draw()}};
+ const q=m.metrics;$('#met').innerHTML=[['Accuracy',q.accuracy],['Recall',q.recall],['Precision',q.precision],['ROC AUC',q.auc]].map(([a,b])=>`<div><b>${(b*100).toFixed(1)}%</b>${a}</div>`).join('');
+ draw();calc()});
+function draw(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.g==grp));
+ $('#inputs').innerHTML=M.features.map((f,i)=>f.endsWith('_'+grp)?`<div class="f"><label for="r${i}">${nice(f)}</label><input id="r${i}" type="range" min="${M.min[i]}" max="${M.max[i]}" step="${(M.max[i]-M.min[i])/200}" value="${vals[i]}" data-i="${i}"><output>${(+vals[i]).toPrecision(3)}</output></div>`:'').join('');
+ document.querySelectorAll('#inputs input').forEach(r=>r.oninput=()=>{vals[+r.dataset.i]=+r.value;r.nextElementSibling.textContent=(+r.value).toPrecision(3);calc()})}
+function calc(){let z=M.intercept;const c=[];M.features.forEach((f,i)=>{const t=M.coef[i]*(vals[i]-M.mean[i])/M.scale[i];z+=t;c.push([f,t])});
+ const p=1/(1+Math.exp(-z));$('#pct').textContent=(p*100).toFixed(1)+'%';$('#bar').style.width=p*100+'%';$('#bar').style.background=p>.5?'#d6336c':'#2b9a66';
+ $('#lab').textContent=p>.5?'Model leans malignant':'Model leans benign';$('#lab').style.color=p>.5?'#d6336c':'#2b9a66';
+ c.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));$('#why').innerHTML=c.slice(0,6).map(([f,t])=>`<div class="c"><span>${nice(f)} (${f.split('_').pop()})</span><span class="${t>0?'up':'dn'}">${t>0?'toward malignant':'toward benign'} ${Math.abs(t).toFixed(1)}</span></div>`).join('')}
+</script></body></html>
